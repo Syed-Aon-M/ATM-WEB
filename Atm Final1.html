@@ -1,0 +1,157 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATM Cash Dispenser</title>
+<style>
+body { font-family: Arial, sans-serif; background:#0b1e3d; color:#fff; text-align:center; padding:20px; }
+h1 { color:#0ff; }
+input, button { padding:10px; margin:5px; border-radius:5px; border:none; font-size:16px; }
+button { background-color:#0ff; color:#0b1e3d; cursor:pointer; }
+.screen { background-color:#00122b; padding:20px; border-radius:10px; margin:20px auto; width:400px; }
+.notes-display { margin-top:10px; text-align:left; }
+</style>
+</head>
+<body>
+
+<h1>ATM Cash Dispenser Simulator</h1>
+
+<div class="screen" id="loginScreen">
+<h2>Login</h2>
+<input type="text" id="account" placeholder="Account Number"><br>
+<input type="password" id="pin" placeholder="PIN"><br>
+<button onclick="login()">Login</button>
+</div>
+
+<div class="screen" id="atmScreen" style="display:none;">
+<h2>ATM Menu</h2>
+<button onclick="showInsert()">Insert Note</button>
+<button onclick="showDelete()">Delete Note</button>
+<button onclick="showSearch()">Search Note</button>
+<button onclick="displayNotes()">Display Notes</button>
+<button onclick="withdrawCash()">Withdraw Cash</button>
+<button onclick="logout()">Logout</button>
+<div class="notes-display" id="notesDisplay"></div>
+</div>
+
+<div class="screen" id="operationScreen" style="display:none;">
+<h2 id="opTitle"></h2>
+<input type="number" id="noteValue" placeholder="Note Value"><br>
+<input type="number" id="noteQuantity" placeholder="Quantity" style="display:none;"><br>
+<button onclick="performOperation()">Submit</button>
+<button onclick="backToMenu()">Back</button>
+</div>
+
+<script>
+let accounts = { "123456": "1111", "987654": "2222" };
+let currentAccount = null;
+let notes = {5000:2, 1000:5, 500:10, 100:20};
+let currentOp = "";
+
+function login(){
+    let acc = document.getElementById("account").value;
+    let pin = document.getElementById("pin").value;
+    if(accounts[acc] && accounts[acc] === pin){
+        currentAccount = acc;
+        document.getElementById("loginScreen").style.display="none";
+        document.getElementById("atmScreen").style.display="block";
+        displayNotes();
+    }else{
+        alert("Invalid Account Number or PIN!");
+    }
+}
+
+function logout(){
+    currentAccount = null;
+    document.getElementById("atmScreen").style.display="none";
+    document.getElementById("loginScreen").style.display="block";
+}
+
+function showInsert(){ currentOp="insert"; showOpScreen("Insert Note", true); }
+function showDelete(){ currentOp="delete"; showOpScreen("Delete Note", true); }
+function showSearch(){ currentOp="search"; showOpScreen("Search Note", false); }
+
+function showOpScreen(title, showQuantity){
+    document.getElementById("atmScreen").style.display="none";
+    document.getElementById("operationScreen").style.display="block";
+    document.getElementById("opTitle").innerText = title;
+    document.getElementById("noteValue").value="";
+    document.getElementById("noteQuantity").value="";
+    document.getElementById("noteQuantity").style.display = showQuantity ? "block" : "none";
+}
+
+function backToMenu(){
+    document.getElementById("operationScreen").style.display="none";
+    document.getElementById("atmScreen").style.display="block";
+}
+
+function performOperation(){
+    let val = parseInt(document.getElementById("noteValue").value);
+    let qty = parseInt(document.getElementById("noteQuantity").value);
+    if(isNaN(val) || (currentOp!="search" && (isNaN(qty) || qty<=0))){ alert("Enter valid values!"); return; }
+    if(currentOp=="insert"){
+        notes[val] = (notes[val] || 0) + qty;
+        alert("Note inserted!");
+    } else if(currentOp=="delete"){
+        if(notes[val] && notes[val]>=qty){ notes[val]-=qty; alert("Note deleted!"); }
+        else alert("Not enough notes to delete!");
+    } else if(currentOp=="search"){
+        if(notes[val] && notes[val]>0) alert("Note FOUND! Quantity: "+notes[val]);
+        else alert("Note NOT found!");
+    }
+    displayNotes();
+    backToMenu();
+}
+
+function displayNotes(){
+    let disp = "";
+    for(let n of Object.keys(notes).sort((a,b)=>b-a)){
+        disp += `${n}: ${notes[n]}<br>`;
+    }
+    document.getElementById("notesDisplay").innerHTML = disp;
+}
+
+function withdrawCash(){
+    let amount = prompt("Enter amount to withdraw:");
+    amount = parseInt(amount);
+    if(isNaN(amount) || amount<=0){ alert("Invalid amount!"); return; }
+    let manual = confirm("Do you want to select notes manually?");
+    if(manual){
+        let selected = {};
+        let total = 0;
+        let sortedNotes = Object.keys(notes).map(Number).sort((a,b)=>b-a);
+        for(let n of sortedNotes){
+            let qty = prompt(`How many ${n} notes? (Available: ${notes[n]})`);
+            qty = parseInt(qty) || 0;
+            if(qty > notes[n]){ alert("Not enough notes available!"); return; }
+            selected[n] = qty;
+            total += n * qty;
+        }
+        if(total !== amount){ alert("Total selected does not match the withdrawal amount!"); return; }
+        // Dispense
+        for(let n in selected){
+            notes[n] -= selected[n];
+        }
+        let breakdown = sortedNotes.filter(n=>selected[n]>0).map(n=>`${n} x ${selected[n]}`).join('\n');
+        alert("Transaction Successful!\n" + breakdown);
+    } else {
+        // Greedy algorithm
+        let breakdown = "";
+        let remaining = amount;
+        let sortedNotes = Object.keys(notes).map(Number).sort((a,b)=>b-a);
+        for(let n of sortedNotes){
+            let count = Math.min(Math.floor(remaining/n), notes[n]);
+            if(count>0){ breakdown += `${n} x ${count}\n`; remaining -= n*count; notes[n]-=count; }
+        }
+        if(remaining>0) alert("ATM cannot dispense exact amount!");
+        else alert("Transaction Successful!\n"+breakdown);
+    }
+    displayNotes();
+}
+</script>
+
+</body>
+</html>
